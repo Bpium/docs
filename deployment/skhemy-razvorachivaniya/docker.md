@@ -35,6 +35,8 @@ Bpium Docker состоит из независимых контейнеров D
 
 -  **Redis**-- сервер хранилища данных для бизнес-процессов
 
+-  **LibreOffice** (опционально) -- конвертация документов DOCX в PDF в процессах Бипиума.
+
 Контейнеры могут быть размещены на одном или разных серверах, включая кластерные решения. Реализация на нескольких серверах аналогична [этой](./../architecture) и так же потребует индивидуальной настройки.
 
 Если у вас уже есть базы данных и хотите использовать их - это потребует дополнительной настройки файла конфигурации.
@@ -73,8 +75,7 @@ Bpium Docker состоит из независимых контейнеров D
 
 ### Пример файла docker-compose
 
-```
-version: "3.8"
+```yaml
 volumes: 
   storagebpium:
   redisstorage:
@@ -138,6 +139,7 @@ services:
       BPM_SECRET: ''
       BPM_QUEUE_HOST: 'redis'
       BPM_QUEUE_LOCAL: 'false'
+      LIBREOFFICE_URL: http://libreoffice:3000/forms/libreoffice/convert
     depends_on:
       - redis
     logging:
@@ -181,12 +183,23 @@ services:
         max-size: "200m"
         max-file: "3"
 
+  libreoffice:
+    container_name: libreoffice
+    image: gotenberg/gotenberg:8-libreoffice
+    restart: unless-stopped
+
 secrets:
   cert:
     file: ./cert
   cert-key:
     file: ./cert-key
 ```
+
+:::info 
+
+Bpium BPM отправляет DOCX по HTTP в сервис `libreoffice`, где Gotenberg преобразует документ в PDF с помощью LibreOffice. Если конвертация DOCX в PDF не используется, удалите из `docker-compose.yml` сервис `libreoffice` и переменную `LIBREOFFICE_URL` из настроек `bpm`.
+
+:::
 
 ### **SSL-сертификаты**
 
@@ -209,7 +222,7 @@ Bpium может работать на защищенном канале свя�
 
 ### Настройка конфигурационного файла (docker-compose.yml)
 
-Настройки Бипиума хранятся отдельно для каждого контейнера и указаны в секции environments, в формате:
+Настройки Бипиума хранятся отдельно для каждого контейнера и указаны в секции environment, в формате:
 
 `HTTPS: 'true'`\
 `SERIAL_NUMBER:'0000-0000-0000-0000'`\

@@ -234,6 +234,7 @@ metadata:
   namespace: default
 data:
   BPM_QUEUE_HOST: "redis-service"
+  LIBREOFFICE_URL: "http://libreoffice-service:3000/forms/libreoffice/convert"
 ---
 # ==========================================
 # Переменные для bpium-s3
@@ -246,6 +247,8 @@ metadata:
 data:
   S3_HOST: "127.0.0.1"
 ```
+
+Если вы не планируете использовать конвертацию DOCX в PDF, удалите строку `LIBREOFFICE_URL` из секции `data` ресурса `bpm-config`. В этом случае манифест `libreoffice.yaml` можно пропустить.
 
 ### Манифест Бипиума и сервера исполнения процессов (BPM)
 
@@ -445,6 +448,50 @@ spec:
       targetPort: 6379
 ```
 
+### **Конвертация DOCX в PDF (опционально)**
+
+Манифест для `k8s/libreoffice.yaml`
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: libreoffice
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: libreoffice
+  template:
+    metadata:
+      labels:
+        app: libreoffice
+    spec:
+      containers:
+        - name: libreoffice
+          image: gotenberg/gotenberg:8-libreoffice
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: libreoffice-service
+  namespace: default
+spec:
+  type: ClusterIP
+  selector:
+    app: libreoffice
+  ports:
+    - port: 3000
+      targetPort: 3000
+```
+
 ### Манифест объектного хранилища (bpium-s3)
 
 Создайте файл `k8s/objectStorage.yaml`
@@ -601,31 +648,37 @@ spec:
 
    :::
 
-7. **Примените манифест Deployment:**
+7. **Примените манифест LibreOffice, если используете конвертацию DOCX в PDF**
+
+   ```bash
+   kubectl apply -f libreoffice.yaml
+   ```
+
+8. **Примените манифест Deployment:**
 
    ```
    kubectl apply -f deployment.yaml
    ```
 
-8. **Примените манифест ObjectStorage:**
+9. **Примените манифест ObjectStorage:**
 
    ```
    kubectl apply -f objectStorage.yaml
    ```
 
-9. **Примените манифест Ingress:**
+10. **Примените манифест Ingress:**
 
-   ```
-   kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/master/deploy/static/provider/baremetal/deploy.yaml
-   ```
+    ```
+    kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/master/deploy/static/provider/baremetal/deploy.yaml
+    ```
 
-   Затем введите:
+    Затем введите:
 
-   ```
-   kubectl patch deployment ingress-nginx-controller -n ingress-nginx --type='json' -p='[{"op": "add", "path": "/spec/template/spec/hostNetwork", "value": true}]'
-   ```
+    ```
+    kubectl patch deployment ingress-nginx-controller -n ingress-nginx --type='json' -p='[{"op": "add", "path": "/spec/template/spec/hostNetwork", "value": true}]'
+    ```
 
-10. **Примените манифест Ingress-tls (правила маршрутизации):**
+11. **Примените манифест Ingress-tls (правила маршрутизации):**
 
     ```
     kubectl apply -f ingress-tls.yaml
